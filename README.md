@@ -68,6 +68,12 @@ Numbers and details: [docs/STATUS.md](docs/STATUS.md). Touch ID and cellular nee
 
 For an [issue](https://github.com/RosemGuy/Sundance/issues), add the log, but remove your ECID, serial number and phone number first.
 
+## Testing the iPhone6,2
+
+The iPhone6,2 version is ready to try, but nobody has started it on a real phone yet. The steps are the same as for the iPhone6,1; the model is recognized in DFU mode. **Installing erases the phone**, so use one without anything important on it. An older copy of Sundance needs `git pull` and `./ios6 setup` first.
+
+If it does not start, send a photo of the last text on the phone's screen, the step it stopped at and `work/flash/run.log`. If it starts, tell us what works: touch, Wi-Fi, Bluetooth, microphone, location.
+
 ## Credits
 
 - [KiwiOnGit/Skeuse](https://github.com/KiwiOnGit/Skeuse): the original port, kernel patches, overlay and tools
