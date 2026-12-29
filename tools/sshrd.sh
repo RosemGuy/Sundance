@@ -4,7 +4,7 @@
 set -euo pipefail; P=$(cd "$(dirname "$0")/.." && pwd); cd "$P"; K=${KIT:-$HOME/Legacy-iOS-Kit}; B=$K/bin/linux/x86_64; M=$K/resources/sshrd/IM4M7; D=$P/work/sshrd; mkdir -p "$D" boot/ssh
 URL=https://updates.cdn-apple.com/2018FallFCS/fullrestores/091-63009/116F8BD8-AC8E-11E8-A3AF-9B7076D145D8/iPhone_4.0_64bit_12.0_16A366_Restore.ipsw
 R=048-08497-242.dmg; TAR=https://raw.githubusercontent.com/LukeZGD/sshtars/eed9dcb6aa7562c185eb8b3b66c6035c0b026d47/ssh.tar.gz
-venv/bin/python -I - "$URL" "$D" Firmware/dfu/iBSS.iphone6.RELEASE.im4p Firmware/dfu/iBEC.iphone6.RELEASE.im4p Firmware/all_flash/DeviceTree.n51ap.im4p Firmware/$R.trustcache kernelcache.release.iphone6 $R <<'P'
+venv/bin/python -I - "$URL" "$D" Firmware/dfu/iBSS.iphone6.RELEASE.im4p Firmware/dfu/iBEC.iphone6.RELEASE.im4p Firmware/all_flash/DeviceTree.n51ap.im4p Firmware/all_flash/DeviceTree.n53ap.im4p Firmware/$R.trustcache kernelcache.release.iphone6 $R <<'P'
 import os, shutil, sys
 from remotezip import RemoteZip
 url, out, *names = sys.argv[1:]; todo = [n for n in names if not os.path.exists(f"{out}/{os.path.basename(n)}")]
@@ -24,6 +24,7 @@ for c in iBSS iBEC; do k=$(key $c); img4 -i "$D/$c.iphone6.RELEASE.im4p" -o "$D/
 img4 -i "$D/kernelcache.release.iphone6" -o "$D/k.raw"; "$B/KPlooshFinder" "$D/k.raw" "$D/k.pat" >/dev/null; (cd "$D"; "$B/kerneldiff" k.raw k.pat k.bpatch >/dev/null)
 img4 -i "$D/kernelcache.release.iphone6" -o "$D/Kernelcache.img4" -M "$M" -T rkrn -P "$D/k.bpatch"
 img4 -i "$D/DeviceTree.n51ap.im4p" -o "$D/DeviceTree.img4" -M "$M" -T rdtr
+img4 -i "$D/DeviceTree.n53ap.im4p" -o "$D/DeviceTree.n53.img4" -M "$M" -T rdtr
 img4 -i "$D/$R.trustcache" -o "$D/Trustcache.img4" -M "$M" -T rtsc
 img4 -i "$D/$R" -o "$D/rd.dmg"; gzip -dc "$D/ssh.tar.gz" > "$D/ssh.tar"
 "$B/hfsplus" "$D/rd.dmg" grow 140000000 >/dev/null; for t in "$D/ssh.tar" "$K/resources/sshrd/sbplist.tar"; do "$B/hfsplus" "$D/rd.dmg" untar "$t" >/dev/null; done

@@ -1,6 +1,6 @@
 # Status in detail
 
-Measured on one iPhone6,1.
+Measured on one iPhone6,1. iPhone6,2 is built from the same parts (see "iPhone6,2" in PORT.md) but has not run on a real phone yet.
 
 | Part | State |
 | --- | --- |

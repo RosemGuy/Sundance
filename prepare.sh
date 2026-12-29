@@ -2,11 +2,11 @@
 # Fetch and unpack everything build-kernel.sh and build-iboot.sh need. Run once, before the build scripts.
 #   ./prepare.sh          5s/SE 10.2.1 kernels and 5s boot files from Apple, Skeuse release files, ported kernel patch
 #   ./prepare.sh ssh DIR  installer boot files from the SSH ramdisk (iOS 12.0, 16A366) that Legacy iOS Kit built in DIR
-# Needs boot/keys.txt, two lines "NAME IV KEY" (or "NAME IVKEY") for the 5s (n51) 10.2.1 iBSS and iBEC; the keys are on theapplewiki.com.
+# Needs boot/keys.txt, lines "NAME IV KEY" (or "NAME IVKEY"), NAME = iBSS, iBEC (iPhone6,1), iBSS.n53, iBEC.n53 (iPhone6,2), for 10.2.1; the keys are on theapplewiki.com.
 set -euo pipefail; cd "$(cd "$(dirname "$0")" && pwd)"; K=${KIT:-$HOME/Legacy-iOS-Kit}; B=$K/bin/linux/x86_64; M=$K/resources/sshrd/IM4M7
-mkdir -p boot/ssh work/{fw,raw,release,v2,out,rootfs} release ipsw
+mkdir -p boot/ssh boot/n53 work/{fw,raw,release,v2,out,rootfs} release ipsw
 if [ "${1:-}" = ssh ]; then
-  S=${2:?usage: ./prepare.sh ssh DIR}; cp "$S/iBSS.im4p" boot/ssh/iBSS.img4; cp "$S"/{DeviceTree,Kernelcache,RestoreRamdisk,Trustcache}.img4 "$S/iBEC.dec" boot/ssh/
+  S=${2:?usage: ./prepare.sh ssh DIR}; cp "$S/iBSS.im4p" boot/ssh/iBSS.img4; cp "$S"/{DeviceTree,Kernelcache,RestoreRamdisk,Trustcache,DeviceTree.n53}.img4 "$S/iBEC.dec" boot/ssh/
   T=$(mktemp); trap 'rm -f "$T"' EXIT
   # nand-readonly=1: the driver refuses writes. With a ramdisk root it allows them only if nand-enable-reformat is set.
   for m in "check:rd=md0 debug=0x2014e -v wdt=-1 nand-readonly=1" "install:rd=md0 debug=0x2014e -v wdt=-1 nand-enable-reformat=1 -restore"; do
@@ -15,7 +15,7 @@ if [ "${1:-}" = ssh ]; then
 fi
 [ -s boot/keys.txt ] || { echo "missing boot/keys.txt, see the top of this script"; exit 1; }
 PY=venv/bin/python; REL=https://github.com/KiwiOnGit/Skeuse/releases/download/v1.2.9
-[ -e work/fw/done ] || { $PY tools/fetch.py work/fw && touch work/fw/done; }
+[ -e work/fw/done ] && [ -s work/fw/n51_DeviceTree.n53ap.im4p ] || { $PY tools/fetch.py work/fw && touch work/fw/done; }
 [ -s release/skeuse-overlay.tar ] || { curl -fL --retry 3 -o release/overlay.part $REL/skeuse-overlay.tar && mv release/overlay.part release/skeuse-overlay.tar; }
 [ -s work/release/skeuse-kernel.delta ] || { curl -fL --retry 3 -o work/release/kernel.part $REL/skeuse-kernel.delta && mv work/release/kernel.part work/release/skeuse-kernel.delta; }
 $PY - <<'P'
@@ -25,7 +25,8 @@ for n in ("n51", "n69"):
     if n == "n51": open("work/v2/kpp.bin", "wb").write(k)
     open(f"work/raw/{n}.raw", "wb").write(d if not k or d.endswith(k) else d + k); print(n, len(d), "KPP", len(k))
 P
-while read -r n key; do "$B/img4" -i work/fw/n51_$n.n51.RELEASE.im4p -o boot/$n.n51.dec -k "${key// /}" >/dev/null; done < <(tr -d '\r' < boot/keys.txt | grep -E '^iB(SS|EC) ')
+while read -r n key; do case $n in *.n53) ;; *) n=$n.n51;; esac; "$B/img4" -i work/fw/n51_$n.RELEASE.im4p -o boot/$n.dec -k "${key// /}" >/dev/null; done < <(tr -d '\r' < boot/keys.txt | grep -E '^iB(SS|EC)(\.n53)? ')
 "$B/img4" -i work/fw/n51_DeviceTree.n51ap.im4p -o boot/DeviceTree.img4 -M "$M" -T rdtr >/dev/null
+"$B/img4" -i work/fw/n51_DeviceTree.n53ap.im4p -o boot/n53/DeviceTree.img4 -M "$M" -T rdtr >/dev/null
 $PY tools/port_fine.py work/raw/n51.raw n51 work/v2/n51.delta >/dev/null   # reports 3 "problems", same as in the build that boots
 echo "ready: now ./build-iboot.sh, ./build-kernel.sh, ./build-rootfs.sh"

@@ -43,20 +43,21 @@ for r, ds, fs in os.walk(T(w)):
 print("wifi firmware files added:", n, sorted(os.listdir(T(w))) if os.path.isdir(T(w)) else "NONE")
 DSC = "System/Library/Caches/com.apple.dyld/dyld_shared_cache_armv7s"
 with open(S(DSC), "r+b") as f:
-    for off, what in ((0x165CC5E, "CoreLocation"), (0x17770E1, "CoreMotion")):
-        f.seek(off); cur = f.read(4)
-        if cur == b"N69\0": f.seek(off); f.write(b"N51\0"); print("board id patched:", what)
+    # Both 5s models: N69 -> N51, and the iPhone 5's N42 -> N53, answering with the same device type (0x14) as N51.
+    for off, code, what in ((0x165CC5E, 0x162c122, "CoreLocation"), (0x17770E1, 0x171575a, "CoreMotion")):
+        f.seek(off); cur = f.read(8); f.seek(code); cur += f.read(2)
+        if cur == b"N69\0N42\0\x15\x20": f.seek(off); f.write(b"N51\0N53\0"); f.seek(code); f.write(b"\x14"); print("board ids patched:", what)
         else: warn.append(f"{what}: unexpected bytes {cur!r}, skipped")
     # iOS 6 takes this one plug-in from the cache; under another name there it uses our file instead (the A7's encoder, device/build_video.py)
     name = b"/System/Library/VideoEncoders/H264H4.videoencoder\0"; f.seek(0x814b450); cur = f.read(len(name))
     if cur == name: f.seek(0x814b450 + 35); f.write(b"x"); print("video encoder: the cached one is out of the way")
     else: warn.append(f"video encoder: unexpected name {cur!r}, skipped")
-# Without its own id in the audio plug-in's list of models there is no microphone.
+# Without its own id in the audio plug-in's list of models there is no microphone. The plug-in compares only the beginning: "N5" (2 letters, the string's length is at 0x2334b4) is both 5s models.
 p = "Library/Audio/Plug-Ins/HAL/VirtualAudio.plugin/VirtualAudio"; d = bytearray(open(S(p), "rb").read())
-if d[0x20d3d9:0x20d3dd] == b"N69\0":
+if d[0x20d3d9:0x20d3dd] == b"N69\0" and d[0x2334b4] == 3:
     import subprocess
-    d[0x20d3d9:0x20d3dd] = b"N51\0"; put(p, d, 0o755); subprocess.run([os.environ.get("THEOS", os.path.expanduser("~/theos")) + "/toolchain/linux/iphone/bin/ldid", "-S", "-Cadhoc", "-IVirtualAudio", S(p)], check=True); print("board id patched: VirtualAudio")
-elif d[0x20d3d9:0x20d3dd] != b"N51\0": warn.append("VirtualAudio: unexpected bytes, no microphone")
+    d[0x20d3d9:0x20d3dd] = b"N5\0\0"; d[0x2334b4] = 2; put(p, d, 0o755); subprocess.run([os.environ.get("THEOS", os.path.expanduser("~/theos")) + "/toolchain/linux/iphone/bin/ldid", "-S", "-Cadhoc", "-IVirtualAudio", S(p)], check=True); print("board id patched: VirtualAudio")
+else: warn.append("VirtualAudio: unexpected bytes, no microphone")
 # Wi-Fi: the 5s chip uses the Legacy driver, whose protocol only Apple's own iOS 10 loader speaks. 64-bit programs need dyld64.
 import struct, subprocess, hashlib
 b = bytearray(open(T("usr/libexec/wifiFirmwareLoaderLegacy"), "rb").read()); q = 32
@@ -84,14 +85,16 @@ put(f"{LD}/com.a5s.oscar.plist", open("device/com.a5s.oscar.plist", "rb").read()
 # iOS 6's compass plug-in is for another magnetometer (akm8973s). backboardd loads it, lets it ask every service for IONameMatch, finds no match and unloads it, but the
 # services' property caches keep pointing at its string: a later question for a property then crashed backboardd. Without the plug-in it does not happen.
 d = "System/Library/HIDPlugins/CompassPlugIn.plugin"; shutil.rmtree(S(d)); [own.pop(k) for k in list(own) if k == d or k.startswith(d + "/")]
-# Bluetooth: BCM43342A1 "Chardonnay" firmware out of iOS 10's BlueTool; script names are the device tree's product-id (N51AP).
-bt = open(T("usr/sbin/BlueTool"), "rb").read(); BD, ID = "private/etc/bluetool", "dcd1fcb1ee141995ffe4c593b7fdce9a30b5ab01"
-HCD = (("2393_Chardonnay_OS_MUR", 0xf082a, 68645, "55afbd4d5e42525b"), ("2394_Chardonnay_OS_TDK", 0x101450, 68642, "3124cbd3d66d4918"), ("2395_Chardonnay_OS_USI", 0x112073, 68642, "093f3ad67b1c2dc7"))
-for n, o, l, h in HCD:
+# Bluetooth: BCM43342A1 "Chardonnay" firmware out of iOS 10's BlueTool; script names are the device tree's product-id. iPhone6,2 has the same chip on another module, "Cabernet".
+bt = open(T("usr/sbin/BlueTool"), "rb").read(); BD = "private/etc/bluetool"
+BT = (("dcd1fcb1ee141995ffe4c593b7fdce9a30b5ab01", ("2393_Chardonnay_OS_MUR", 0xf082a, 68645, "55afbd4d5e42525b"), ("2394_Chardonnay_OS_TDK", 0x101450, 68642, "3124cbd3d66d4918"), ("2395_Chardonnay_OS_USI", 0x112073, 68642, "093f3ad67b1c2dc7")),
+      ("2b39375b336c27517af4d033b22b5aade4b76148", ("2387_Cabernet_OS_MUR", 0x122c96, 68643, "927349ab4e95a017"), ("2388_Cabernet_OS_TDK", 0x1338ba, 68640, "bf001813dcc361b3"), ("2389_Cabernet_OS_USI", 0x1444db, 68640, "a4196d0466ff45c4")))
+for n, o, l, h in BT[0][1:] + BT[1][1:]:
     x = bt[o:o+l]; assert hashlib.sha256(x).hexdigest().startswith(h), "not the 10.2.1 BlueTool"; put(f"{BD}/BCM43342A1_14.3.1090.{n}_20161108.hcd", x)
 sl = "bcm -s 0x01,0x00,0x00,0x01,0x01,0x00,0x01,0x00,0x00,0x00,0x00,0x01"
-put(f"{BD}/{ID}.boot.script", f"device -D\nwake on\npower off\nmsleep 100\npower on\nmsleep 100\nhci reset\nbcm -B\nmsleep 200\nbcm -w /etc/bluetool/BCM43342A1_14.3.1090.{HCD[0][0]}_20161108.hcd\nmsleep 200\ndevice -s 115200\nmsleep 200\nbcm -B\nmsleep 200\nhci reset\nbcm -A\nbcm -N\n{sl}\nmsleep 200\nquit\n".encode())
-put(f"{BD}/{ID}.init.script", b"quit\n"); put(f"{BD}/{ID}.deepsleep.script", f"device -D -S\nwake on\nhci reset\n{sl}\nwake off\nquit\n".encode())
+for ID, HCD, *_ in BT:
+    put(f"{BD}/{ID}.boot.script", f"device -D\nwake on\npower off\nmsleep 100\npower on\nmsleep 100\nhci reset\nbcm -B\nmsleep 200\nbcm -w /etc/bluetool/BCM43342A1_14.3.1090.{HCD[0]}_20161108.hcd\nmsleep 200\ndevice -s 115200\nmsleep 200\nbcm -B\nmsleep 200\nhci reset\nbcm -A\nbcm -N\n{sl}\nmsleep 200\nquit\n".encode())
+    put(f"{BD}/{ID}.init.script", b"quit\n"); put(f"{BD}/{ID}.deepsleep.script", f"device -D -S\nwake on\nhci reset\n{sl}\nwake off\nquit\n".encode())
 put("usr/lib/libA5sTouch.dylib", open("work/device/libA5sTouch.dylib", "rb").read(), 0o755); print("Wi-Fi loader, Bluetooth firmware, touch power fix")
 # GPU: Apple's native A7 OpenGL driver and the 64-bit shader service (device/build_gpu.py). device/gpu-screen.sh off = software drawing.
 for t in ("gpu", "camera", "video"):   # video: the A7's own H.264/MPEG-4 decoder (device/build_video.py)
@@ -127,7 +130,8 @@ for r, _, fs in os.walk(f"{C}/clients"):
 # leave out that one call (qmi::Client::start) and hide the modem's services from it (libA5sLocGuard).
 LO = "usr/libexec/locationd"; ent = subprocess.run([LDID, "-e", S(LO)], capture_output=True, check=True).stdout; b = bytearray(open(S(LO), "rb").read())
 assert b[0x38a07d:0x38a081] == b"N69\0" and b[0x2ee31e:0x2ee322] == bytes.fromhex("43f0d8ed"), "not the 6.1.4 locationd"
-b[0x38a07d:0x38a081] = b"N51\0"; b[0x2ee31e:0x2ee322] = bytes.fromhex("00bf00bf"); put(LO, b, 0o755)
+assert b[0x38a081:0x38a085] == b"N42\0" and b[0xfabaa:0xfabac] == b"\x15\x20"; b[0x38a07d:0x38a085] = b"N51\0N53\0"; b[0xfabaa] = 0x14   # as in CoreLocation above
+b[0x2ee31e:0x2ee322] = bytes.fromhex("00bf00bf"); put(LO, b, 0o755)
 open("work/device/location.ent", "wb").write(ent); subprocess.run([LDID, "-Swork/device/location.ent", S(LO)], check=True)
 put("usr/lib/libA5sLocGuard.dylib", open("work/device/libA5sLocGuard.dylib", "rb").read(), 0o755)
 p = f"{LD}/com.apple.locationd.plist"; d = plistlib.load(open(S(p), "rb")); d.setdefault("EnvironmentVariables", {})["DYLD_INSERT_LIBRARIES"] = "/usr/lib/libA5sLocGuard.dylib"; put(p, plistlib.dumps(d))
@@ -188,4 +192,4 @@ if b"# a5s-ota-block" not in hosts:
     hosts += b"\n# a5s-ota-block\n" + b"".join(f"0.0.0.0 {n}\n".encode() for n in ("mesu.apple.com", "updates.cdn-apple.com", "appldnld.apple.com", "oscdn.apple.com"))
     put(H, hosts, 0o644)
 json.dump(own, open(a.owners, "w")); print("\n".join("WARNING: " + x for x in warn))
-assert open(S(LO), "rb").read()[0x38a07d:0x38a081] == b"N51\0", "a later step replaced the patched locationd"
+assert open(S(LO), "rb").read()[0x38a07d:0x38a085] == b"N51\0N53\0", "a later step replaced the patched locationd"

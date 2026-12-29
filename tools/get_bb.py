@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """get_bb.py INFO MANIFEST BBFW OUTDIR [--send]: Apple's signature for the iPhone 5s modem firmware.
-INFO is the output of `a5s_bbload info|nonce|sign` on the phone; the ECID is read from the environment variable ECID.
+INFO is the output of `a5s_bbload info|nonce|sign` on the phone; the ECID is read from the environment variable ECID. For an iPhone6,2 also set BOARD=n53.
 Without --send nothing leaves the computer: the request is built, checked and shown with the private numbers hidden.
 With --send Apple gets: ECID, modem serial, modem chip and certificate id, the nonce if INFO has one. OUTDIR gets signed images and bbticket.der."""
 import sys, os, plistlib, zipfile, hashlib, uuid, urllib.request, struct, ssl
@@ -31,7 +31,7 @@ def stitch(img, blob):
     assert 0 < len(blob) < len(img); return img[:-len(blob)] + blob      # signature and certificates are the last part of the image
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if x != "--send"]; i = info(a[0]); m = plistlib.load(open(a[1], "rb")); z = zipfile.ZipFile(a[2])
-    ident = next(b for b in m["BuildIdentities"] if b["Info"]["DeviceClass"] == "n51ap")
+    ident = next(b for b in m["BuildIdentities"] if b["Info"]["DeviceClass"] == os.environ.get("BOARD", "n51") + "ap")
     ecid = os.environ.get("ECID", ""); r = request(i, ident, int(ecid, 0) if ecid else 0)
     fw = ident["Manifest"]["BasebandFirmware"]
     for n, k in (("rpm.mbn", "RPM"), ("sbl2.mbn", "SBL2"), ("apps.mbn", "APPS"), ("dsp1.mbn", "DSP1"), ("dsp2.mbn", "DSP2"), ("dsp3.mbn", "DSP3")):

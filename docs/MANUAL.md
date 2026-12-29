@@ -10,7 +10,7 @@
 git clone https://github.com/KiwiOnGit/Skeuse third_party/Skeuse
 git -C third_party/Skeuse checkout d1459a9
 python3 -m venv venv && venv/bin/pip install pyimg4 remotezip numpy capstone unicorn zstandard
-python3 tools/fwkeys.py 14D27 iBSS iBEC > boot/keys.txt   # mkdir boot first
+python3 tools/fwkeys.py 14D27 iBSS iBEC iBSS.n53 iBEC.n53 > boot/keys.txt   # mkdir boot first
 ```
 
 Put `iPhone5,1_6.1.4_10B350.ipsw`, `iPhone6,1_10.2.1_14D27.ipsw` and `iPhone8,4_10.2.1_14D27.ipsw` into `ipsw/`, then:
@@ -18,7 +18,7 @@ Put `iPhone5,1_6.1.4_10B350.ipsw`, `iPhone6,1_10.2.1_14D27.ipsw` and `iPhone8,4_
 | Script | Makes |
 | --- | --- |
 | `./prepare.sh` | downloads the kernels, boot files and Skeuse's release files |
-| `./build-iboot.sh` | `boot/`: patched iBSS and iBEC |
+| `./build-iboot.sh` | `boot/` (iPhone6,1) and `boot/n53/` (iPhone6,2): patched iBSS and iBEC |
 | `./build-kernel.sh` | `boot/kernel.stage*.img4` |
 | `./tools/sshrd.sh` | `boot/ssh/`: the iOS 12.0 SSH ramdisk the installer runs in |
 | `./build-rootfs.sh` | `work/rootfs/image/`: the iOS 6 system for the 5s |

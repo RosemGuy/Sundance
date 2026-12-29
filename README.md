@@ -15,7 +15,7 @@ Sundance is a port of [Skeuse](https://github.com/KiwiOnGit/Skeuse) by KiwiOnGit
 > [!WARNING]
 > - **Installing erases the whole phone.** Going back means a full restore to the latest iOS 12.
 > - **Tethered:** after every power-off the phone needs this computer to start.
-> - **Only iPhone6,1** (A1453, A1533). Other models are refused.
+> - **Only the iPhone 5s.** iPhone6,1 (A1453, A1533) is tested. iPhone6,2 (A1457, A1518, A1528, A1530) is new and **has not run on a real phone yet**. Other models are refused.
 > - **Weak security:** code signing checks are off and the keychain is only obfuscated. No real accounts or private data.
 > - Tested on one phone. No warranty.
 

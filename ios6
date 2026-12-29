@@ -55,16 +55,16 @@ step() {
 }
 result() { case $1 in # a step only counts as done while this file exists
   skeuse) echo third_party/Skeuse/tools/overlay.py;; kit) echo "$B/gaster";; theos) echo "$THEOS/toolchain/linux/iphone/bin/clang";; venv) echo venv/bin/python;; keys) echo boot/keys.txt;;
-  prepare) echo boot/DeviceTree.img4;; iboot) echo boot/iBEC.full.img4;; kernel) echo boot/kernel.stage3.img4;; sshrd) echo boot/ssh/iBEC.install.img4;; rootfs) echo work/rootfs/image/manifest.txt;; esac; }
+  prepare) echo boot/n53/DeviceTree.img4;; iboot) echo boot/n53/iBEC.full.img4;; kernel) echo boot/kernel.stage3.img4;; sshrd) echo boot/ssh/DeviceTree.n53.img4;; rootfs) echo work/rootfs/image/manifest.txt;; esac; }
 version() { case $1 in
-  rootfs) cat build-rootfs.sh device/*.* device/calls/* tools/*.py;; kernel) cat build-kernel.sh tools/{make_n51,make_nosep,port_fine,audit_refs}.py;; iboot) cat build-iboot.sh;; prepare) cat prepare.sh tools/fetch.py;; sshrd) cat tools/sshrd.sh prepare.sh;; venv) echo "$PKGS";; *) echo "$SKEUSE $KITREV $CLANG $SDK";; esac | sha1sum | cut -c1-40; }
+  rootfs) cat build-rootfs.sh device/*.* device/calls/* tools/*.py;; kernel) cat build-kernel.sh tools/{make_n51,make_nosep,port_fine,audit_refs}.py;; iboot) cat build-iboot.sh;; prepare) cat prepare.sh tools/fetch.py;; sshrd) cat tools/sshrd.sh prepare.sh;; venv) echo "$PKGS";; keys) cat tools/fwkeys.py;; *) echo "$SKEUSE $KITREV $CLANG $SDK";; esac | sha1sum | cut -c1-40; }
 clone() { # URL FOLDER COMMIT: only that commit, without the history
   [ -d "$2/.git" ] || git init -q "$2"; git -C "$2" cat-file -e "$3^{commit}" 2>/dev/null || git -C "$2" fetch -q --depth 1 "$1" "$3"; git -C "$2" -c advice.detachedHead=false checkout -q "$3"; }
 get() { # URL SHA256 FILE
   echo "$2  $3" | sha256sum -c --status 2>/dev/null && return; curl -fL --retry 3 -sS -o "$3" "$1"; echo "$2  $3" | sha256sum -c --status || { rm -f "$3"; echo "$3: wrong checksum"; return 1; }; }
 theos() { mkdir -p work/dl "$THEOS/toolchain" "$THEOS/sdks"; get "$CLANG" "$CLANGSUM" work/dl/clang.tar.xz; get "$SDK" "$SDKSUM" work/dl/sdk.tar.xz; tar -xf work/dl/clang.tar.xz -C "$THEOS/toolchain"; tar -xf work/dl/sdk.tar.xz -C "$THEOS/sdks"; "$THEOS/toolchain/linux/iphone/bin/clang" --version; ls -d "$THEOS"/sdks/iPhoneOS*.sdk; rm -f work/dl/{clang,sdk}.tar.xz; }
 pyenv() { [ -x venv/bin/python ] || python3 -m venv venv; venv/bin/pip -q install $PKGS; }
-keys() { [ -s boot/keys.txt ] || { mkdir -p boot; (umask 077; python3 -I tools/fwkeys.py 14D27 iBSS iBEC > boot/keys.part); mv boot/keys.part boot/keys.txt; }; }
+keys() { grep -qs '^iBEC.n53 ' boot/keys.txt || { mkdir -p boot; (umask 077; python3 -I tools/fwkeys.py 14D27 iBSS iBEC iBSS.n53 iBEC.n53 > boot/keys.part); mv boot/keys.part boot/keys.txt; }; }
 
 ipsw() { # "NAME SIZE SHA1 URL"
   local f size sum url; read -r f size sum url <<< "$1"; mkdir -p ipsw "$DONE"; ev dl "$f" "$size"; [ -e "$DONE/$f" ] && [ "$(stat -Lc %s "ipsw/$f" 2>/dev/null)" = "$size" ] && { good "$f"; ev dl "$f" ok; return; }
@@ -103,7 +103,7 @@ install() {
   built && [ -s boot/ssh/iBEC.install.img4 ] || die "Run ./ios6 setup first."
   say "This erases the whole phone: iOS, photos, everything."
   cat <<'T'
-  - Only the iPhone 5s iPhone6,1 (A1453, A1533) is supported. Other models are refused.
+  - Only the iPhone 5s (iPhone6,1 and iPhone6,2) is supported. Other models are refused.
   - iOS 6 then starts only with this computer (./ios6 boot) after every power-off.
   - The way back is a full restore to the latest iOS 12 with Finder, iTunes or Legacy iOS Kit.
   - Turn off "Find My iPhone" first. Charge the phone above half.
