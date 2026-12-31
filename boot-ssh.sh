@@ -7,7 +7,7 @@ P=$(cd "$(dirname "$0")" && pwd); K=${KIT:-$HOME/Legacy-iOS-Kit}; B=$K/bin/linux
 case $M in check|install) ;; *) echo "usage: $0 check|install"; exit 1;; esac
 for f in iBSS iBEC.$M RestoreRamdisk Trustcache Kernelcache; do [ -s $f.img4 ] || { echo "missing boot/ssh/$f.img4"; exit 1; }; done
 lsmod | grep -q '^apple_mfi_fastcharge' && { echo "run: sudo modprobe -r apple_mfi_fastcharge"; exit 1; }
-"$P/usb-ssh.sh"   # ask for sudo now, not in the middle
+. "$P/tools/ssh.sh"; tunnel_stop; "$P/usb-ssh.sh"   # ask for sudo now, not in the middle
 q=$("$B/irecovery" -q 2>&1 || true); echo "$q" | grep -E '^(MODE|PRODUCT|MODEL|CPID):' || true
 grep -q 'MODE: DFU' <<<"$q" || { echo "The phone is not in DFU mode."; exit 1; }
 case "$(grep -i '^CPID: 0x8960' <<<"$q" >/dev/null && sed -n 's/^MODEL: *//p' <<<"$q" | tr -d ' \r')" in n51ap) DT=DeviceTree;; n53ap) DT=DeviceTree.n53;; *) echo "Not an iPhone 5s (iPhone6,1 or iPhone6,2), refusing."; exit 1;; esac
@@ -20,5 +20,8 @@ echo "[3/6] ramdisk (140 MB)"; "$B/irecovery" -f RestoreRamdisk.img4; "$B/irecov
 echo "[4/6] DeviceTree"; "$B/irecovery" -f $DT.img4; "$B/irecovery" -c devicetree
 echo "[5/6] Trustcache"; "$B/irecovery" -f Trustcache.img4; "$B/irecovery" -c firmware
 echo "[6/6] kernel"; "$B/irecovery" -f Kernelcache.img4; "$B/irecovery" -c bootx || true
-. "$P/tools/ssh.sh"; echo "waiting for SSH (replug the cable if nothing happens for a minute)"
-for i in $(seq 90); do R 'echo ok' 2>/dev/null | grep -q ok && { echo "SSH is up"; exit 0; }; sleep 2; done; echo "SSH did not come up"; exit 1
+echo "waiting for SSH (replug the cable if nothing happens for a minute)"
+for i in $(seq 90); do R 'echo ok' 2>/dev/null | grep -q ok && { echo "SSH is up"; exit 0; }
+  # the ramdisk is there but does not answer: a new usbmuxd sets up the USB connection again, like replugging the cable
+  case $i in 25|55) if ramdisk_serial >/dev/null && sudo -n true 2>/dev/null; then echo "no answer yet, restarting usbmuxd"; tunnel_stop; "$P/usb-ssh.sh" || true; fi;; esac; sleep 2; done
+why_no_ssh; echo "SSH did not come up"; exit 1
